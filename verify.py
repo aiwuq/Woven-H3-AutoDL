@@ -9,6 +9,7 @@ from urllib.request import urlopen
 
 
 CORE_VERSION = "0.37.0"
+CLASSIC_DRAMA_BOOT = "woven-h3/ComfyUI/h3-release/start.sh"
 COMMON_NODES = ("MiniMaxH3ReferenceToVideo", "ZengFanH3ResolutionPreset", "VHS_VideoCombine")
 VARIANTS = {
     "drama-anime": (
@@ -22,14 +23,22 @@ VARIANTS = {
 }
 
 
+def boot_script(variant, instance_root):
+    if variant == "drama-anime":
+        classic_boot = instance_root / CLASSIC_DRAMA_BOOT
+        if classic_boot.is_file():
+            return classic_boot
+    return instance_root / VARIANTS[variant][0]
+
+
 def read_json(port, path):
     with urlopen(f"http://127.0.0.1:{port}{path}", timeout=10) as response:
         return json.load(response)
 
 
 def verify(variant, instance_root, port):
-    relative_path, required_nodes = VARIANTS[variant]
-    boot = instance_root / relative_path
+    _, required_nodes = VARIANTS[variant]
+    boot = boot_script(variant, instance_root)
     if not boot.is_file():
         raise ValueError(f"找不到当前镜像的启动脚本 {boot}")
 

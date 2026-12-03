@@ -2,24 +2,37 @@
 """Launch the saved Woven workflow runtime on the customer WebUI port."""
 
 import argparse
+import os
 import socket
 import subprocess
 import sys
 from pathlib import Path
 
-from verify import VARIANTS, verify
+from prepare_models import required_models
+from verify import CLASSIC_DRAMA_BOOT, VARIANTS, boot_script, verify
 
 
 WEBUI_PORT = 6006
 
 
 def startup(root, variant):
-    boot = root / VARIANTS[variant][0]
+    boot = boot_script(variant, root)
     if not boot.is_file():
         raise ValueError(f"镜像缺少原启动脚本 {boot}")
 
     if variant == "drama-anime":
-        return ["bash", str(boot)], boot.parent
+        if boot == root / CLASSIC_DRAMA_BOOT:
+            runtime = boot.parent.parent
+            for model in required_models(runtime):
+                path = runtime / model["file"]
+                if not path.is_file() or path.stat().st_size != model["bytes"]:
+                    raise ValueError(f"模型未就绪 {path.name}，请先运行 prepare_models.py")
+            env = {**os.environ, "COMFYUI_LISTEN": "0.0.0.0", "COMFYUI_PORT": str(WEBUI_PORT)}
+            python = root / "woven-h3/.venv/bin/python"
+            if python.is_file():
+                env["PYTHON"] = str(python)
+            return ["bash", str(boot)], boot.parent, env
+        return ["bash", str(boot)], boot.parent, None
 
     deploy = boot.parent / "autodl-deploy.py"
     python = root / "ComfyUI/.venv/bin/python"
@@ -27,7 +40,8 @@ def startup(root, variant):
         if not path.is_file():
             raise ValueError(f"镜像缺少动态版启动依赖 {path}")
 
-    return [sys.executable, str(deploy), "serve", "--python", str(python), "--port", str(WEBUI_PORT)], boot.parent
+    command = [sys.executable, str(deploy), "serve", "--python", str(python), "--port", str(WEBUI_PORT)]
+    return command, boot.parent, None
 
 
 def port_is_open(port):
@@ -50,8 +64,8 @@ def main():
             print(f"Woven 已在 {WEBUI_PORT} 运行")
             return
 
-        command, directory = startup(root, args.variant)
-        subprocess.run(command, cwd=directory, check=True)
+        command, directory, env = startup(root, args.variant)
+        subprocess.run(command, cwd=directory, env=env, check=True)
     except (ValueError, OSError, subprocess.CalledProcessError) as error:
         parser.exit(1, f"启动失败。{error}\n")
 

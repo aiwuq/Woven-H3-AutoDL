@@ -1,0 +1,84 @@
+#!/usr/bin/env python3
+"""Verify and attach the comprehensive runtime's default weights."""
+
+import argparse
+import hashlib
+import json
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+
+def required_models(runtime):
+    manifest = json.loads((runtime / "h3-release/models.json").read_text(encoding="utf-8"))
+    return [model for model in manifest["models"] if model["activeByDefault"]]
+
+
+def prepare(runtime, weights, sources, download):
+    models = required_models(runtime)
+    paths = [weights / model["file"] for model in models]
+
+    if download:
+        weights.mkdir(parents=True, exist_ok=True)
+        pending_bytes = sum(
+            max(0, model["bytes"] - partial.stat().st_size) if partial.is_file() else model["bytes"]
+            for model, path in zip(models, paths)
+            if not path.is_file()
+            for partial in (path.with_suffix(".safetensors.part"),)
+        )
+        if shutil.disk_usage(weights).free < pending_bytes:
+            raise ValueError(f"模型目录还需要 {pending_bytes / 2**30:.2f} GiB 可用空间")
+
+    for model, path in zip(models, paths):
+        if not path.is_file() and download:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            partial = path.with_suffix(".safetensors.part")
+            if not partial.is_file() or partial.stat().st_size < model["bytes"]:
+                subprocess.run(
+                    [
+                        "curl", "--fail", "--location", "--proto", "=https", "--proto-redir", "=https",
+                        "--connect-timeout", "15", "--retry", "2", "--continue-at", "-",
+                        "--output", str(partial), sources[model["file"]],
+                    ],
+                    check=True,
+                )
+            check_file(partial, model)
+            partial.rename(path)
+        else:
+            check_file(path, model)
+
+        target = runtime / model["file"]
+        if target.is_symlink() or target.exists():
+            if target.resolve() != path.resolve():
+                raise ValueError(f"模型链接已指向其他文件 {target}")
+        else:
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.symlink_to(path.resolve())
+        print(f"已校验 {path.name}", flush=True)
+
+
+def check_file(path, model):
+    if not path.is_file():
+        raise ValueError(f"缺少模型 {path}")
+    if path.stat().st_size != model["bytes"]:
+        raise ValueError(f"模型文件大小不符 {path}")
+    with path.open("rb") as stream:
+        if hashlib.file_digest(stream, "sha256").hexdigest() != model["sha256"]:
+            raise ValueError(f"模型 SHA-256 不符 {path}")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--download", action="store_true", help="下载缺少的固定版本权重")
+    args = parser.parse_args()
+    try:
+        sources = json.loads(Path(__file__).with_name("model_sources.json").read_text(encoding="utf-8"))
+        prepare(Path("/root/woven-h3/ComfyUI"), Path("/root/autodl-tmp/woven-h3"), sources, args.download)
+    except (OSError, ValueError, subprocess.CalledProcessError) as error:
+        parser.exit(1, f"模型准备失败。{error}\n")
+    print("综合版默认权重已就绪")
+
+
+if __name__ == "__main__":
+    main()

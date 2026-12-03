@@ -1,0 +1,10 @@
+{
+  "models/diffusion_models/minimax_h3_hybrid_fl2va_ref2va_b25-49-int8.safetensors": "https://huggingface.co/smhfacct/Minimax-H3-fl2va-ref2va-hybrid-models/resolve/a36feb17fbd1f20ff4bdd509ccd07e2b7b585a38/minimax_h3_hybrid_fl2va_ref2va_b25-49-int8.safetensors",
+  "models/text_encoders/qwen3vl_32b_minimax_h3_ultra_uncensored_heretic_int8_convrot.safetensors": "https://huggingface.co/ethanfel/Qwen3-VL-32B-Ultra-Heretic-H3-ComfyUI-INT8-ConvRot/resolve/e8967f6a39ea5b4939a1aff81be3e8706490c0e8/qwen3vl_32b_h3_ultra_uncensored_heretic_int8_convrot.safetensors",
+  "models/vae/minimax_h3_video_vae_int8_convrot.safetensors": "https://huggingface.co/Kijai/MiniMax-H3-experimental/resolve/c2e7b89b1800123c49a0f620a1932c01d8952256/minimax_h3_video_vae_int8_convrot.safetensors",
+  "models/vae/minimax_h3_audio_vae_fp32.safetensors": "https://huggingface.co/Comfy-Org/MiniMax-H3/resolve/54472221d27c695fca9621b0c3ed52f06c4af707/vae/minimax_h3_audio_vae_fp32.safetensors",
+  "models/loras/minimax_h3_dmad_full_dareties_v4_step600_comfy_fro.safetensors": "https://huggingface.co/tsolful/minimaxh3_tests/resolve/38c6ad48a4f39f7fcbfcdfa03cbc491cd62beadb/minimax_h3_dmad_full_dareties_v4_step600_comfy_fro.safetensors",
+  "models/loras/MysticXXX_MMH3-V1.safetensors": "https://huggingface.co/noname1992/loras/resolve/87f7494d70ef11cca3e623b7d973813c39887510/MysticXXX_MMH3-V1.safetensors",
+  "models/vae_approx/taeh3_full.safetensors": "https://huggingface.co/OzzyGT/taeh3/resolve/1b25d92b4791bcadf87a690543800a52b75ee1fb/taeh3.safetensors",
+  "models/latent_upscale_models/h3_upscaler_lms_v0.1.safetensors": "https://huggingface.co/Alissonerdx/Minimax-H3-ComfyUI/resolve/95fc24e424fb788828ccc92abf972b3155bdd458/latent_upscaler/h3_upscaler_lms_v0.1.safetensors"
+}

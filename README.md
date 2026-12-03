@@ -4,7 +4,7 @@
 
 | 应用 | 发布名称 | 原镜像入口 |
 | --- | --- | --- |
-| Woven H3 · AI 真人剧与动漫生成 | `WovenH3DramaAnime` | `/root/autodl-tmp/zengfan-v101/boot.sh` |
+| Woven H3 · AI 真人剧与动漫生成 | `WovenH3DramaAnime` | 普通容器 `/root/woven-h3/ComfyUI/h3-release/start.sh`，原 AutoDL.Art 实例 `/root/autodl-tmp/zengfan-v101/boot.sh` |
 | Woven H3 · 高动态动作视频生成 | `WovenH3HighMotion` | `/root/autodl-tmp/woven-h3-dynamic-upload/boot-autodl-woven-h3-dynamic.sh` |
 
 ## 部署后的检查
@@ -21,3 +21,16 @@ python3 verify.py high-motion
 动态版原配置还提供内部 8189 端口，可用 `python3 verify.py high-motion --port 8189` 辅助诊断。通过 AutoDL.Art 的 WebUI 服务打开 ComfyUI，以 6006 实际返回的服务作为客户入口的验收依据。
 
 `verify.py` 是只读预检。正式验收还需要从 6006 使用对应工作流提交一个镜头，下载视频并检查画面、时长和音轨。历史部署的出片记录不作为干净实例的验收结果。
+
+## AutoDL.com 普通容器的综合版
+
+ComfyUI 核心、原工作流、节点和启动脚本安装在系统盘的 `/root/woven-h3/ComfyUI`。普通容器的独立数据盘不会保存进镜像。每台新实例首次运行需准备 8 份默认权重，合计约 49.71 GiB。建议先在无卡模式下载和校验，完成后再切换至有卡模式。
+
+```sh
+cd /root/Woven-H3-AutoDL
+/root/miniconda3/bin/python prepare_models.py --download
+```
+
+如果实例无法连接下载源，从 [固定版本下载表](model_sources.json) 获取原文件，并按表里的相对路径上传到 `/root/autodl-tmp/woven-h3`。上传后运行 `/root/miniconda3/bin/python prepare_models.py` 核对 SHA-256 并接入模型目录。默认工作流无需准备处于旁路状态的其他模型。
+
+有卡模式启动命令为 `/root/miniconda3/bin/python /root/Woven-H3-AutoDL/launch.py drama-anime`。启动后打开 6006 的 WebUI。
