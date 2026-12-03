@@ -4,6 +4,7 @@
 import argparse
 import hashlib
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -23,19 +24,33 @@ def prepare(runtime, weights, sources, download, variant="drama-anime"):
         sources = {model["file"]: model["url"] for model in models}
     paths = [weights / model["file"] for model in models]
 
-    if download:
+    mounts = {}
+    for model, path in zip(models, paths):
+        if "art_mount" not in model or path.is_file():
+            continue
+        mount = Path(model["art_mount"])
+        try:
+            if mount.is_file():
+                check_file(mount, model)
+                mounts[path] = mount
+        except (OSError, ValueError):
+            if not download:
+                raise
+
+    missing = [(model, path) for model, path in zip(models, paths) if not path.is_file() and path not in mounts]
+    if download and missing:
         weights.mkdir(parents=True, exist_ok=True)
         pending_bytes = sum(
             max(0, model["bytes"] - partial.stat().st_size) if partial.is_file() else model["bytes"]
-            for model, path in zip(models, paths)
-            if not path.is_file()
+            for model, path in missing
             for partial in (path.with_suffix(".safetensors.part"),)
         )
         if shutil.disk_usage(weights).free < pending_bytes:
             raise ValueError(f"模型目录还需要 {pending_bytes / 2**30:.2f} GiB 可用空间")
 
     for model, path in zip(models, paths):
-        if not path.is_file() and download:
+        source = mounts.get(path, path)
+        if path not in mounts and not path.is_file() and download:
             path.parent.mkdir(parents=True, exist_ok=True)
             partial = path.with_suffix(".safetensors.part")
             if not partial.is_file() or partial.stat().st_size < model["bytes"]:
@@ -43,25 +58,44 @@ def prepare(runtime, weights, sources, download, variant="drama-anime"):
                     "curl", "--fail", "--location", "--proto", "=https", "--proto-redir", "=https",
                     "--connect-timeout", "15", "--retry", "2", "--continue-at", "-", "--output", str(partial),
                 ]
-                try:
-                    subprocess.run([*command, sources[model["file"]]], check=True)
-                except subprocess.CalledProcessError:
-                    if "mirror" not in model:
-                        raise
-                    subprocess.run([*command, model["mirror"]], check=True)
+                urls = [url for url in (model.get("mirror"), sources[model["file"]], model.get("fallback")) if url]
+                for url in urls[:-1]:
+                    try:
+                        subprocess.run([*command, url], check=True)
+                    except subprocess.CalledProcessError:
+                        continue
+                    break
+                else:
+                    subprocess.run([*command, urls[-1]], check=True)
             check_file(partial, model)
             partial.rename(path)
-        else:
+        elif path not in mounts:
             check_file(path, model)
 
         target = runtime / model["file"]
-        if target.is_symlink() or target.exists():
-            if target.resolve() != path.resolve():
-                raise ValueError(f"模型链接已指向其他文件 {target}")
-        else:
-            target.parent.mkdir(parents=True, exist_ok=True)
-            target.symlink_to(path.resolve())
+        attach_model(target, source, path, model.get("art_mount"))
         print(f"已校验 {path.name}", flush=True)
+
+
+def attach_model(target, source, private, art_mount):
+    source = source.resolve()
+    if not target.is_symlink() and not target.exists():
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.symlink_to(source)
+        return
+
+    current = target.resolve()
+    if current == source:
+        return
+    if not target.is_symlink() or not art_mount or current not in (private.resolve(), Path(art_mount).resolve()):
+        raise ValueError(f"模型链接已指向其他文件 {target}")
+
+    temporary_link = target.with_name(f".{target.name}.{os.getpid()}.link")
+    temporary_link.symlink_to(source)
+    try:
+        temporary_link.replace(target)
+    finally:
+        temporary_link.unlink(missing_ok=True)
 
 
 def check_file(path, model):

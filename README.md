@@ -35,9 +35,11 @@ cd /root/Woven-H3-AutoDL
 
 有卡模式启动命令为 `/root/miniconda3/bin/python /root/Woven-H3-AutoDL/launch.py drama-anime`。启动后打开 6006 的 WebUI。
 
-## AutoDL.com 普通容器的高动态版
+## 高动态版权重准备
 
-ComfyUI 与运行环境位于系统盘的 `/root/ComfyUI`。首次运行需准备 5 份高动态工作流权重，合计约 72.92 GiB，请预留至少 80 GiB 可用数据盘。建议先在无卡模式下载校验，再切换至有卡模式。
+ComfyUI 与运行环境位于系统盘的 `/root/ComfyUI`。准备程序优先校验数据盘上的已有权重，其次检查 AutoDL.Art 实例挂载的公共权重。两种来源均会核对文件大小和 SHA-256。
+
+普通容器如果缺少权重，请为全部 5 份权重预留约 80 GiB 数据盘空间。建议在无卡模式准备完成，再切换到有卡模式。`--download` 会尝试下载仍缺少的文件，优先使用清单中的 ModelScope 地址。
 
 ```sh
 cd /root/Woven-H3-AutoDL
