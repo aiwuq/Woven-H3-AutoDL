@@ -9,7 +9,7 @@ import sys
 from pathlib import Path
 
 from prepare_models import required_models
-from verify import CLASSIC_DRAMA_BOOT, VARIANTS, boot_script, verify
+from verify import CLASSIC_BOOTS, VARIANTS, boot_script, verify
 
 
 WEBUI_PORT = 6006
@@ -20,18 +20,20 @@ def startup(root, variant):
     if not boot.is_file():
         raise ValueError(f"镜像缺少原启动脚本 {boot}")
 
-    if variant == "drama-anime":
-        if boot == root / CLASSIC_DRAMA_BOOT:
-            runtime = boot.parent.parent
-            for model in required_models(runtime):
-                path = runtime / model["file"]
-                if not path.is_file() or path.stat().st_size != model["bytes"]:
-                    raise ValueError(f"模型未就绪 {path.name}，请先运行 prepare_models.py")
-            env = {**os.environ, "COMFYUI_LISTEN": "0.0.0.0", "COMFYUI_PORT": str(WEBUI_PORT)}
+    if boot == root / CLASSIC_BOOTS[variant]:
+        runtime = boot.parent.parent
+        for model in required_models(runtime, variant):
+            path = runtime / model["file"]
+            if not path.is_file() or path.stat().st_size != model["bytes"]:
+                raise ValueError(f"模型未就绪 {path.name}，请先运行 prepare_models.py {variant}")
+        env = {**os.environ, "COMFYUI_LISTEN": "0.0.0.0", "COMFYUI_PORT": str(WEBUI_PORT)}
+        if variant == "drama-anime":
             python = root / "woven-h3/.venv/bin/python"
             if python.is_file():
                 env["PYTHON"] = str(python)
-            return ["bash", str(boot)], boot.parent, env
+        return ["bash", str(boot)], boot.parent, env
+
+    if variant == "drama-anime":
         return ["bash", str(boot)], boot.parent, None
 
     deploy = boot.parent / "autodl-deploy.py"

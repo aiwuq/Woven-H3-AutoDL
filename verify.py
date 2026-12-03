@@ -9,7 +9,10 @@ from urllib.request import urlopen
 
 
 CORE_VERSION = "0.37.0"
-CLASSIC_DRAMA_BOOT = "woven-h3/ComfyUI/h3-release/start.sh"
+CLASSIC_BOOTS = {
+    "drama-anime": "woven-h3/ComfyUI/h3-release/start.sh",
+    "high-motion": "ComfyUI/h3-release/high-motion-start.sh",
+}
 COMMON_NODES = ("MiniMaxH3ReferenceToVideo", "ZengFanH3ResolutionPreset", "VHS_VideoCombine")
 VARIANTS = {
     "drama-anime": (
@@ -24,10 +27,9 @@ VARIANTS = {
 
 
 def boot_script(variant, instance_root):
-    if variant == "drama-anime":
-        classic_boot = instance_root / CLASSIC_DRAMA_BOOT
-        if classic_boot.is_file():
-            return classic_boot
+    classic_boot = instance_root / CLASSIC_BOOTS[variant]
+    if classic_boot.is_file():
+        return classic_boot
     return instance_root / VARIANTS[variant][0]
 
 

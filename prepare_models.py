@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verify and attach the comprehensive runtime's default weights."""
+"""Verify and attach the selected Woven runtime's default weights."""
 
 import argparse
 import hashlib
@@ -10,13 +10,17 @@ import sys
 from pathlib import Path
 
 
-def required_models(runtime):
+def required_models(runtime, variant="drama-anime"):
+    if variant == "high-motion":
+        return json.loads(Path(__file__).with_name("high_motion_models.json").read_text(encoding="utf-8"))
     manifest = json.loads((runtime / "h3-release/models.json").read_text(encoding="utf-8"))
     return [model for model in manifest["models"] if model["activeByDefault"]]
 
 
-def prepare(runtime, weights, sources, download):
-    models = required_models(runtime)
+def prepare(runtime, weights, sources, download, variant="drama-anime"):
+    models = required_models(runtime, variant)
+    if variant == "high-motion":
+        sources = {model["file"]: model["url"] for model in models}
     paths = [weights / model["file"] for model in models]
 
     if download:
@@ -35,14 +39,16 @@ def prepare(runtime, weights, sources, download):
             path.parent.mkdir(parents=True, exist_ok=True)
             partial = path.with_suffix(".safetensors.part")
             if not partial.is_file() or partial.stat().st_size < model["bytes"]:
-                subprocess.run(
-                    [
-                        "curl", "--fail", "--location", "--proto", "=https", "--proto-redir", "=https",
-                        "--connect-timeout", "15", "--retry", "2", "--continue-at", "-",
-                        "--output", str(partial), sources[model["file"]],
-                    ],
-                    check=True,
-                )
+                command = [
+                    "curl", "--fail", "--location", "--proto", "=https", "--proto-redir", "=https",
+                    "--connect-timeout", "15", "--retry", "2", "--continue-at", "-", "--output", str(partial),
+                ]
+                try:
+                    subprocess.run([*command, sources[model["file"]]], check=True)
+                except subprocess.CalledProcessError:
+                    if "mirror" not in model:
+                        raise
+                    subprocess.run([*command, model["mirror"]], check=True)
             check_file(partial, model)
             partial.rename(path)
         else:
@@ -70,14 +76,18 @@ def check_file(path, model):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("variant", nargs="?", default="drama-anime", choices=("drama-anime", "high-motion"))
     parser.add_argument("--download", action="store_true", help="下载缺少的固定版本权重")
     args = parser.parse_args()
     try:
-        sources = json.loads(Path(__file__).with_name("model_sources.json").read_text(encoding="utf-8"))
-        prepare(Path("/root/woven-h3/ComfyUI"), Path("/root/autodl-tmp/woven-h3"), sources, args.download)
+        if args.variant == "high-motion":
+            prepare(Path("/root/ComfyUI"), Path("/root/autodl-tmp/woven-h3-high-motion"), {}, args.download, args.variant)
+        else:
+            sources = json.loads(Path(__file__).with_name("model_sources.json").read_text(encoding="utf-8"))
+            prepare(Path("/root/woven-h3/ComfyUI"), Path("/root/autodl-tmp/woven-h3"), sources, args.download)
     except (OSError, ValueError, subprocess.CalledProcessError) as error:
         parser.exit(1, f"模型准备失败。{error}\n")
-    print("综合版默认权重已就绪")
+    print(f"{'高动态版' if args.variant == 'high-motion' else '综合版'}默认权重已就绪")
 
 
 if __name__ == "__main__":
